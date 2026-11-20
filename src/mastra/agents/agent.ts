@@ -6,7 +6,7 @@ import { LocalFilesystem, LocalSandbox, WORKSPACE_TOOLS, Workspace } from '@mast
 import { Memory } from '@mastra/memory';
 import { startScheduleTool, stopScheduleTool } from '../tools/schedule-tools';
 
-const workspacePath = 'workspace';
+const workspacePath = process.env.WORKSPACE_DIR || 'workspace';
 
 const workspace = new Workspace({
   id: 'agent-workspace',

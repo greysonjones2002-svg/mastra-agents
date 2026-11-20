@@ -36,6 +36,31 @@ The agent asks for approval before it changes files or runs commands. When it cr
 
 The local filesystem tools stay inside the `workspace/` directory, which resolves relative to the server's working directory (`src/mastra/public/workspace/` during `mastra dev`). Shell commands start in that directory, but `LocalSandbox` does not provide operating-system isolation by default. Review command approvals carefully, and do not expose this template through an unauthenticated public server.
 
+## Self-hosting
+
+This repo is set up to run on your own server with Docker. Studio and the API ship in one container.
+
+1. Copy `.env.example` to `.env`. Set `ANTHROPIC_API_KEY`, and set `AGENT_API_TOKENS` to a long random value (`openssl rand -hex 32`).
+2. Start it:
+
+   ```shell
+   docker compose up -d --build
+   ```
+
+3. The server listens on `127.0.0.1:4111`. Put a TLS reverse proxy in front of it (Caddy is the least work) and point your domain at it.
+4. Open Studio and enter your token when it asks. API calls send `Authorization: Bearer <token>`.
+
+What the self-host config changes from the stock template:
+
+- **Auth is enforced.** With `NODE_ENV=production`, the server refuses to start unless `AGENT_API_TOKENS` is set. This matters because the agent has a shell sandbox, so an open port is an open shell.
+- **Telemetry stays local.** Traces go to Mastra Platform only if you set `MASTRA_PLATFORM_ACCESS_TOKEN`.
+- **All state is in one volume.** libSQL memory and threads, DuckDB traces, and the agent workspace all live under `/data`. Back up the `mastra-data` volume.
+- **Non-root container**, Debian slim base (DuckDB needs glibc).
+
+The agent's shell commands run inside the container, as user `node`. That is better than running them on the host, but a container is not a hard security boundary. Keep the command approval gates on.
+
+Running on more than one replica: point `TURSO_DATABASE_URL` at Turso, or swap the default store to `@mastra/pg`. The local SQLite file only works with a single instance.
+
 ## Storage
 
 The default `file:./mastra.db` database stores agent memory, tasks, and schedules locally. To use Turso, set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in `.env`.

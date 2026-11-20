@@ -1,0 +1,14 @@
+services:
+  mastra:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    # Bound to localhost. Put a TLS reverse proxy (Caddy, Nginx, Traefik) in front
+    # rather than exposing this port to the internet.
+    ports:
+      - "127.0.0.1:4111:4111"
+    volumes:
+      - mastra-data:/data
+
+volumes:
+  mastra-data:
