@@ -28,8 +28,11 @@ if (process.env.NODE_ENV === 'production' && apiTokens.length === 0) {
 
 const auth =
   apiTokens.length > 0
-    ? new SimpleAuth({
+    ? new SimpleAuth<{ id: string }>({
         tokens: Object.fromEntries(apiTokens.map((token, i) => [token, { id: `token-${i + 1}` }])),
+        // Each token owns its own memory and threads. Without this, any valid token
+        // can read and write threads under any resource ID supplied by the client.
+        mapUserToResourceId: (user) => user.id,
       })
     : undefined;
 

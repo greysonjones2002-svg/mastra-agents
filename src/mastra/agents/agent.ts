@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { Agent } from '@mastra/core/agent';
 import { TaskSignalProvider } from '@mastra/core/signals';
@@ -8,6 +9,30 @@ import { startScheduleTool, stopScheduleTool } from '../tools/schedule-tools';
 
 const workspacePath = process.env.WORKSPACE_DIR || 'workspace';
 
+// LocalSandbox defaults to no isolation: shell commands run with the server's full
+// filesystem and network access. In production use the native OS sandbox (bwrap on
+// Linux, seatbelt on macOS) and refuse to start without it unless explicitly overridden.
+// detectIsolation() only checks that the binary exists, so also run bwrap once:
+// inside Docker its namespaces are often blocked by the default seccomp profile.
+function probeIsolation() {
+  const detected = LocalSandbox.detectIsolation();
+  if (!detected.available || detected.backend !== 'bwrap') return detected;
+  try {
+    execFileSync('bwrap', ['--ro-bind', '/', '/', '--unshare-all', 'true'], { stdio: 'ignore', timeout: 5000 });
+    return detected;
+  } catch {
+    return { ...detected, available: false, message: 'bwrap is installed but cannot create namespaces here' };
+  }
+}
+const isolationCheck = probeIsolation();
+const allowUnisolated = process.env.SANDBOX_ALLOW_UNISOLATED === 'true';
+if (process.env.NODE_ENV === 'production' && !isolationCheck.available && !allowUnisolated) {
+  throw new Error(
+    `Sandbox isolation unavailable (${isolationCheck.message}). Install bubblewrap, or set SANDBOX_ALLOW_UNISOLATED=true to accept the risk.`,
+  );
+}
+const isolation = isolationCheck.available ? isolationCheck.backend : 'none';
+
 const workspace = new Workspace({
   id: 'agent-workspace',
   name: 'Agent Workspace',
@@ -16,6 +41,12 @@ const workspace = new Workspace({
   }),
   sandbox: new LocalSandbox({
     workingDirectory: workspacePath,
+    isolation,
+    nativeSandbox: {
+      // Commands get no network unless you opt in. The agent's web tools still work,
+      // since they run in the server process, not the sandbox.
+      allowNetwork: process.env.SANDBOX_ALLOW_NETWORK === 'true',
+    },
   }),
   tools: {
     [WORKSPACE_TOOLS.FILESYSTEM.WRITE_FILE]: {
