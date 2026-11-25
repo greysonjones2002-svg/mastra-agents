@@ -1,0 +1,10 @@
+node_modules
+.mastra
+.git
+.env
+.env.*
+*.db
+*.db-*
+*.duckdb
+*.duckdb.wal
+workspace
