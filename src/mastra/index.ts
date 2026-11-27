@@ -10,6 +10,8 @@ import {
   SensitiveDataFilter,
 } from '@mastra/observability';
 import { agent } from './agents/agent';
+import { leadResearchAgent } from './agents/lead-research-agent';
+import { leadBriefWorkflow } from './workflows/lead-brief';
 import { startScheduleTool, stopScheduleTool } from './tools/schedule-tools';
 
 // All persistent state lives under DATA_DIR so one volume holds it in Docker.
@@ -51,7 +53,8 @@ export const mastra = new Mastra({
     port: Number(process.env.PORT) || 4111,
     ...(auth ? { auth } : {}),
   },
-  agents: { agent },
+  agents: { agent, leadResearchAgent },
+  workflows: { leadBriefWorkflow },
   tools: { startScheduleTool, stopScheduleTool },
   storage: new MastraCompositeStore({
     id: 'composite-storage',

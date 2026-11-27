@@ -40,6 +40,20 @@ The local filesystem tools stay inside the `workspace/` directory, which resolve
 
 `docs/mastra-reference/` holds a distilled, version-matched reference built from every page of the docs bundled with the installed Mastra packages. Read it before writing Mastra code; the APIs are newer than most AI models' training data.
 
+## Lead research agent
+
+`lead-research-agent` researches a company on the public web. It has two tools, Anthropic's native web search and page fetch, and no shell or file access. The `lead-brief` workflow wraps it and returns a validated JSON brief: summary, facts, recent signals with source URLs, likely pain points with evidence, an outreach angle, open questions, and every source used. Unknown facts come back as `"unknown"`, never estimates.
+
+Run it from Studio (Workflows, then lead-brief), or over the API:
+
+```shell
+curl -X POST https://your-host/api/workflows/leadBriefWorkflow/start-async \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"inputData":{"company":"Acme Roofing","website":"acmeroofing.com","context":"What you sell, for the outreach angle"}}'
+```
+
+Cost: each brief is one Sonnet research run (up to 15 steps) plus one Haiku pass to structure it, plus Anthropic's per-search fee for web search. Check a few briefs by hand before trusting it on a list.
+
 ## Self-hosting
 
 This repo is set up to run on your own server with Docker. Studio and the API ship in one container.
